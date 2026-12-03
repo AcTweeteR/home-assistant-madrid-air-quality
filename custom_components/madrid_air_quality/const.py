@@ -6,7 +6,7 @@ from homeassistant.const import Platform
 
 DOMAIN = "madrid_air_quality"
 NAME = "Madrid Air Quality & Weather"
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 PLATFORMS = [Platform.SENSOR]
 CONF_STATIONS = "stations"
 CONF_KNOWN_METRICS = "known_metrics"
@@ -52,6 +52,10 @@ CATALOG_URL = (
 AIR_URL = (
     "https://datos.comunidad.madrid/dataset/3dacd589-ecca-485c-81b9-a61606b7199f/"
     "resource/b7b1bffe-7e36-443a-9463-dcb523c55f59/download/calidad_aire_datos_dia.json"
+)
+AIR_CSV_URL = (
+    "https://datos.comunidad.madrid/dataset/3dacd589-ecca-485c-81b9-a61606b7199f/"
+    "resource/ee75d31c-8042-4067-bbd7-739bb3eb8059/download/calidad_aire_datos_dia.csv"
 )
 WEATHER_URL = (
     "https://datos.comunidad.madrid/dataset/7e2f01e3-fda0-4693-8f8f-206cf0d74bf4/"

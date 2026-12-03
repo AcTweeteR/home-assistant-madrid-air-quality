@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .const import (
+    AIR_CSV_URL,
     AIR_URL,
     CATALOG_URL,
     MUNICIPAL_AIR_CATALOG_URL,
@@ -117,9 +118,33 @@ class MadridAirQualityApi:
         )
         return await self._get_json(f"{OPEN_METEO_URL}?{params}")
 
+    async def regional_air(self) -> Any:
+        """Use the official CSV mirror if the regional JSON feed is unavailable."""
+        try:
+            payload = await self._get_json(AIR_URL)
+            if (
+                not isinstance(payload, dict)
+                or not isinstance(payload.get("data"), list)
+                or not payload["data"]
+                or not all(isinstance(row, dict) for row in payload["data"])
+            ):
+                raise MadridAirQualityApiError("El recurso JSON de aire no contiene datos válidos")
+            return payload
+        except MadridAirQualityApiError as json_error:
+            try:
+                return await self._get_csv(AIR_CSV_URL)
+            except MadridAirQualityApiError as csv_error:
+                raise MadridAirQualityApiError(
+                    f"No están disponibles los datos de aire regionales: "
+                    f"JSON: {json_error}; CSV: {csv_error}"
+                ) from csv_error
+
     async def measurements(self) -> list[Any]:
-        # Two requests per coordinated refresh, never one request per entity.
-        return await asyncio.gather(self._get_json(AIR_URL), self._get_csv(WEATHER_URL))
+        """Keep the regional air and meteorological feeds independent."""
+        # Never let one upstream HTTP failure cancel the other data source.
+        return await asyncio.gather(
+            self.regional_air(), self._get_csv(WEATHER_URL), return_exceptions=True
+        )
 
     async def online_weather(
         self, station_code: str, now: datetime | None = None
