@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 - 2026-12-03
+
+- Fall back to the official regional daily CSV when the JSON feed returns an error or unusable data.
+- Isolate regional pollution, regional CSV meteorology and online weather failures to prevent a single upstream outage from disabling all station sensors.
+- Preserve station identities, source timestamps, validation flags, configuration and existing entity IDs.
+
 ## 1.0.8 - 2026-11-25
 
 - Restore regional pollutant observations using the current official daily JSON resource.

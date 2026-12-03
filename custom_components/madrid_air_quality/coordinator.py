@@ -77,13 +77,22 @@ class MadridAirQualityCoordinator(DataUpdateCoordinator[Snapshot]):
                 await self.async_load_catalog()
             payloads = await self.api.measurements()
             now = dt_util.now()
-            air_metrics, _ = parse_measurements(
-                [payloads[0]], self.station_codes, now, SOURCE_AIR
-            )
-            fallback_weather, _ = parse_measurements(
-                [payloads[1]], self.station_codes, now, SOURCE_WEATHER
-            )
-            metrics = merge_metric_sources(air_metrics, fallback_weather)
+            metrics: dict[str, dict[str, Any]] = {}
+            errors: list[str] = []
+            for payload, source in zip(
+                payloads, (SOURCE_AIR, SOURCE_WEATHER), strict=True
+            ):
+                if isinstance(payload, Exception):
+                    errors.append(f"{source}: {payload}")
+                    continue
+                try:
+                    parsed, _ = parse_measurements(
+                        [payload], self.station_codes, now, source
+                    )
+                except ValueError as err:
+                    errors.append(f"{source}: {err}")
+                    continue
+                metrics = merge_metric_sources(metrics, parsed)
             online_results = await asyncio.gather(
                 *(
                     self.api.online_weather(station, now)
@@ -91,12 +100,15 @@ class MadridAirQualityCoordinator(DataUpdateCoordinator[Snapshot]):
                 ),
                 return_exceptions=True,
             )
-            errors: list[str] = []
             for station, result in zip(self.station_codes, online_results, strict=True):
                 if isinstance(result, Exception):
                     errors.append(str(result))
                     continue
                 metrics = merge_metric_sources(metrics, {station: result})
+            if not any(metrics.values()):
+                raise UpdateFailed(
+                    "; ".join(errors) or "No hay datos oficiales para las estaciones seleccionadas"
+                )
             stations = {
                 code: self.catalog[code]
                 for code in self.station_codes
